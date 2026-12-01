@@ -1,0 +1,37 @@
+{
+  "name": "translogix-desktop",
+  "version": "1.0.0",
+  "description": "TransLogix Windows & Mac Desktop App",
+  "main": "main.js",
+  "scripts": {
+    "sync-web": "node sync_web.js",
+    "prestart": "npm run sync-web",
+    "start": "electron .",
+    "prebuild:win": "npm run sync-web",
+    "build:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.translogix.desktop",
+    "productName": "TransLogix",
+    "files": [
+      "main.js",
+      "web/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

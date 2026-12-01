@@ -1,0 +1,8 @@
+{
+  "appId": "com.translogix.app",
+  "appName": "TransLogix",
+  "webDir": "../web",
+  "server": {
+    "androidScheme": "https"
+  }
+}

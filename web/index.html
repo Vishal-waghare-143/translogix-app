@@ -1,0 +1,1993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TransLogix — Transport, Driver Salary &amp; Labour Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn[data-active="true"] {
+      background-color: #1e293b;
+      color: #ffffff;
+    }
+    .tab-btn[data-active="false"] {
+      color: #475569;
+    }
+    .tab-btn[data-active="false"]:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="truck" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">TransLogix</h1>
+          <p class="text-xs text-slate-500 truncate hidden sm:block">Freight, Driver Salary &amp; Labour Manager</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <select id="monthFilter" aria-label="Filter by month" class="text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="all">All Months</option>
+          <option value="2026-11" selected>Nov 2026</option>
+          <option value="2026-10">Oct 2026</option>
+          <option value="2026-12">Dec 2026</option>
+        </select>
+
+        <button id="btnCloudSync" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <i data-lucide="cloud" class="w-4 h-4"></i>
+          <span id="syncLabel" class="hidden md:inline">Cloud Sync</span>
+        </button>
+
+        <button id="btnDataMenu" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Backup / CSV</span>
+        </button>
+
+        <button id="btnQuickAdd" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Entry</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-slate-50 border-t border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <nav class="flex items-center gap-1.5 py-2 overflow-x-auto no-scrollbar" aria-label="Main sections">
+          <button type="button" data-tab="overview" data-active="true" class="tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Overview</span>
+          </button>
+          <button type="button" data-tab="freight" data-active="false" class="tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <i data-lucide="package" class="w-4 h-4"></i>
+            <span>Freight</span>
+            <span id="badge-freight" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold">0</span>
+          </button>
+          <button type="button" data-tab="drivers" data-active="false" class="tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <i data-lucide="id-card" class="w-4 h-4"></i>
+            <span>Drivers &amp; Salary</span>
+            <span id="badge-drivers" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold">0</span>
+          </button>
+          <button type="button" data-tab="labour" data-active="false" class="tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <i data-lucide="hard-hat" class="w-4 h-4"></i>
+            <span>Labour</span>
+            <span id="badge-labour" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold">0</span>
+          </button>
+          <button type="button" data-tab="advances" data-active="false" class="tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <i data-lucide="wallet" class="w-4 h-4"></i>
+            <span>Advances</span>
+            <span id="badge-advances" class="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">0</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== OVERVIEW TAB ==================== -->
+    <section id="view-overview" class="space-y-6">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500 uppercase tracking-wide">Freight Revenue</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="indian-rupee" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-freight" class="mt-2 text-2xl font-bold text-slate-900">₹0</p>
+          <p id="kpi-freight-sub" class="mt-1 text-xs text-slate-500">0 trips logged</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500 uppercase tracking-wide">Labour Cost</span>
+            <span class="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center"><i data-lucide="hard-hat" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-labour" class="mt-2 text-2xl font-bold text-slate-900">₹0</p>
+          <p id="kpi-labour-sub" class="mt-1 text-xs text-slate-500">Net payable: ₹0</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500 uppercase tracking-wide">Driver Salaries</span>
+            <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-drivers" class="mt-2 text-2xl font-bold text-slate-900">₹0</p>
+          <p id="kpi-drivers-sub" class="mt-1 text-xs text-slate-500">After days-off &amp; advances</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500 uppercase tracking-wide">Open Advances</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-advances" class="mt-2 text-2xl font-bold text-amber-700">₹0</p>
+          <p id="kpi-advances-sub" class="mt-1 text-xs text-slate-500">0 active advances</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500 uppercase tracking-wide">Net Margin</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-margin" class="mt-2 text-2xl font-bold text-emerald-700">₹0</p>
+          <p id="kpi-margin-sub" class="mt-1 text-xs text-slate-500">Freight minus labour &amp; salaries</p>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">Freight Revenue by Company</h2>
+              <p class="text-xs text-slate-500">Total freight value across active companies</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="companyChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="mb-4">
+            <h2 class="text-sm font-semibold text-slate-900">Cost &amp; Margin Split</h2>
+            <p class="text-xs text-slate-500">Labour, driver payroll &amp; net margin</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="costSplitChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Summaries Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Recent Freight Trips</h2>
+            <button type="button" data-goto-tab="freight" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">View all</button>
+          </div>
+          <div id="overview-recent-freight" class="divide-y divide-slate-100"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Open Advances to Deduct</h2>
+            <button type="button" data-goto-tab="advances" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Manage</button>
+          </div>
+          <div id="overview-open-advances" class="divide-y divide-slate-100"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FREIGHT TAB ==================== -->
+    <section id="view-freight" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Transportation &amp; Freight Ledger</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Track which company has freight, what material is moved, route, and trip labour cost.</p>
+        </div>
+        <button id="btnAddFreight" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Freight Trip</span>
+        </button>
+      </div>
+
+      <!-- Filters -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="freightSearch" type="text" placeholder="Search company, material, route, or vehicle..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <select id="freightStatusFilter" aria-label="Filter freight by status" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="all">All Statuses</option>
+          <option value="In Transit">In Transit</option>
+          <option value="Delivered">Delivered</option>
+          <option value="Paid">Paid</option>
+        </select>
+      </div>
+
+      <!-- Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                <th class="py-3 px-4">Date</th>
+                <th class="py-3 px-4">Company</th>
+                <th class="py-3 px-4">What (Material)</th>
+                <th class="py-3 px-4">Where (Route)</th>
+                <th class="py-3 px-4">Vehicle &amp; Driver</th>
+                <th class="py-3 px-4 text-right">Freight (₹)</th>
+                <th class="py-3 px-4 text-right">Labour Cost (₹)</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="freightTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div id="freightTotalsBar" class="bg-slate-50 border-t border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-medium text-slate-700"></div>
+      </div>
+    </section>
+
+    <!-- ==================== DRIVERS & SALARY TAB ==================== -->
+    <section id="view-drivers" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Driver Salary &amp; Days-Off Calculator</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Auto-calculates net payable salary after deducting days off and open driver advances.</p>
+        </div>
+        <button id="btnAddDriver" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm transition">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>Add Driver</span>
+        </button>
+      </div>
+
+      <!-- Salary Formula Banner -->
+      <div class="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-indigo-900">
+        <div class="flex items-center gap-2">
+          <i data-lucide="calculator" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <span><strong>Formula:</strong> Net Payable = Base Salary &minus; ((Base Salary &divide; Month Days) &times; Days Off) + Bhatta &minus; Open Advances</span>
+        </div>
+      </div>
+
+      <!-- Driver Cards Grid -->
+      <div id="driversGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== LABOUR TAB ==================== -->
+    <section id="view-labour" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Labour Roster, Work Costs &amp; Net Payable</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Manage labour workers, log loading/unloading costs, and deduct open labour advances automatically.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnAddLabourWork" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-indigo-600 text-indigo-700 bg-white text-sm font-semibold hover:bg-indigo-50 transition">
+            <i data-lucide="clipboard-plus" class="w-4 h-4"></i>
+            <span>Log Work Cost</span>
+          </button>
+          <button id="btnAddLabourer" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm transition">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Add Labourer</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Labourer Summary Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-800">Labour Payable Summary</h3>
+          <span class="text-xs text-slate-500">Advances are deducted automatically from earned labour cost</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                <th class="py-3 px-4">Labourer Name</th>
+                <th class="py-3 px-4">Role / Group</th>
+                <th class="py-3 px-4 text-right">Daily Rate (₹)</th>
+                <th class="py-3 px-4 text-right">Work Entries</th>
+                <th class="py-3 px-4 text-right">Total Earned (₹)</th>
+                <th class="py-3 px-4 text-right">Open Advances (₹)</th>
+                <th class="py-3 px-4 text-right">Net Payable (₹)</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="labourSummaryBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Labour Work Log -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-800">Labour Cost Log (Loading / Unloading / Daily Work)</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                <th class="py-3 px-4">Date</th>
+                <th class="py-3 px-4">Labourer</th>
+                <th class="py-3 px-4">Company / Freight</th>
+                <th class="py-3 px-4">Work Description</th>
+                <th class="py-3 px-4 text-right">Cost (₹)</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="labourLogBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ADVANCES TAB ==================== -->
+    <section id="view-advances" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Advances Ledger (Drivers &amp; Labour)</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Record cash/UPI advances taken by drivers or labour. Open advances automatically reduce net payable.</p>
+        </div>
+        <button id="btnAddAdvance" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Record Advance</span>
+        </button>
+      </div>
+
+      <!-- Advance Filters -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-2">
+          <select id="advanceRoleFilter" aria-label="Filter advances by role" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">All Roles (Drivers &amp; Labour)</option>
+            <option value="Driver">Drivers Only</option>
+            <option value="Labour">Labour Only</option>
+          </select>
+          <select id="advanceStatusFilter" aria-label="Filter advances by status" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">All Statuses</option>
+            <option value="Open">Open (Unsettled)</option>
+            <option value="Settled">Settled</option>
+          </select>
+        </div>
+        <div id="advanceTotalsSummary" class="text-xs sm:text-sm font-medium text-slate-700"></div>
+      </div>
+
+      <!-- Advances Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                <th class="py-3 px-4">Date</th>
+                <th class="py-3 px-4">Person</th>
+                <th class="py-3 px-4">Role</th>
+                <th class="py-3 px-4">Mode</th>
+                <th class="py-3 px-4">Notes</th>
+                <th class="py-3 px-4 text-right">Amount (₹)</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="advancesTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== UNIVERSAL MODAL ==================== -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Modal Title</h3>
+        <button id="btnCloseModal" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input id="jsonImportInput" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'translogix_app_data_v1';
+
+      const DEFAULT_DATA = {
+        drivers: [
+          { id: 'drv-1', name: 'Rajesh Patil', phone: '98230 11223', vehicleNo: 'MH-14-GD-4821', monthlySalary: 24000, monthDays: 30, daysOff: 2, bhatta: 1500 },
+          { id: 'drv-2', name: 'Suresh Jadhav', phone: '98231 44556', vehicleNo: 'MH-12-PQ-7790', monthlySalary: 22500, monthDays: 30, daysOff: 0, bhatta: 1200 },
+          { id: 'drv-3', name: 'Vikram Shinde', phone: '97650 88991', vehicleNo: 'MH-14-KL-3015', monthlySalary: 21000, monthDays: 30, daysOff: 4, bhatta: 800 }
+        ],
+        labourers: [
+          { id: 'lab-1', name: 'Ramesh Pawar', role: 'Head Loader (Hamali)', phone: '98501 23411', dailyRate: 850 },
+          { id: 'lab-2', name: 'Santosh Kale', role: 'Loader / Unloader', phone: '98502 67822', dailyRate: 750 },
+          { id: 'lab-3', name: 'Deepak More', role: 'Helper & Packing', phone: '97640 33219', dailyRate: 700 }
+        ],
+        freights: [
+          { id: 'frt-1', date: '2026-11-28', company: 'Bajaj Auto Ancillaries', material: 'CNC Machined Parts (8.5 Ton)', origin: 'Chakan MIDC, Pune', destination: 'Waluj MIDC, Aurangabad', vehicleNo: 'MH-14-GD-4821', driverId: 'drv-1', freightAmount: 28500, labourCost: 2400, status: 'Delivered' },
+          { id: 'frt-2', date: '2026-11-26', company: 'Tata Steel Distributors', material: 'HR Steel Coils (12 Ton)', origin: 'Bhosari MIDC, Pimpri', destination: 'Navi Mumbai Taloja', vehicleNo: 'MH-12-PQ-7790', driverId: 'drv-2', freightAmount: 22000, labourCost: 3000, status: 'Paid' },
+          { id: 'frt-3', date: '2026-11-29', company: 'Kirloskar Pneumatics', material: 'Industrial Compressors (6 Ton)', origin: 'Hadapsar, Pune', destination: 'Nashik Ambad MIDC', vehicleNo: 'MH-14-KL-3015', driverId: 'drv-3', freightAmount: 24500, labourCost: 2100, status: 'In Transit' },
+          { id: 'frt-4', date: '2026-11-24', company: 'Bajaj Auto Ancillaries', material: 'Press Shop Frames (7 Ton)', origin: 'Akurdi, Pimpri-Chinchwad', destination: 'Ranjangaon MIDC', vehicleNo: 'MH-14-GD-4821', driverId: 'drv-1', freightAmount: 14500, labourCost: 1600, status: 'Paid' },
+          { id: 'frt-5', date: '2026-11-21', company: 'Sahyadri Agro Foods', material: 'Packaged Grain Bags (10 Ton)', origin: 'Talegaon, Pune', destination: 'Kolhapur Shiroli', vehicleNo: 'MH-12-PQ-7790', driverId: 'drv-2', freightAmount: 26000, labourCost: 2800, status: 'Delivered' }
+        ],
+        labourLogs: [
+          { id: 'll-1', date: '2026-11-28', labourerId: 'lab-1', company: 'Bajaj Auto Ancillaries', description: 'Loading CNC crates at Chakan MIDC', cost: 1400 },
+          { id: 'll-2', date: '2026-11-28', labourerId: 'lab-2', company: 'Bajaj Auto Ancillaries', description: 'Securing & strapping cargo', cost: 1000 },
+          { id: 'll-3', date: '2026-11-26', labourerId: 'lab-1', company: 'Tata Steel Distributors', description: 'Steel coil loading assistance', cost: 1800 },
+          { id: 'll-4', date: '2026-11-26', labourerId: 'lab-3', company: 'Tata Steel Distributors', description: 'Yard tally & helper shift', cost: 1200 },
+          { id: 'll-5', date: '2026-11-29', labourerId: 'lab-2', company: 'Kirloskar Pneumatics', description: 'Compressor loading at Hadapsar', cost: 1300 },
+          { id: 'll-6', date: '2026-11-29', labourerId: 'lab-3', company: 'Kirloskar Pneumatics', description: 'Packing & tarpaulin cover', cost: 800 },
+          { id: 'll-7', date: '2026-11-21', labourerId: 'lab-1', company: 'Sahyadri Agro Foods', description: 'Grain bags hamali (200 bags)', cost: 1600 },
+          { id: 'll-8', date: '2026-11-21', labourerId: 'lab-2', company: 'Sahyadri Agro Foods', description: 'Grain bags stacking', cost: 1200 }
+        ],
+        advances: [
+          { id: 'adv-1', date: '2026-11-12', personType: 'Driver', personId: 'drv-1', amount: 4000, mode: 'UPI', notes: 'Home expense advance', status: 'Open' },
+          { id: 'adv-2', date: '2026-11-18', personType: 'Driver', personId: 'drv-3', amount: 2500, mode: 'Cash', notes: 'Route personal advance', status: 'Open' },
+          { id: 'adv-3', date: '2026-11-15', personType: 'Labour', personId: 'lab-1', amount: 1500, mode: 'Cash', notes: 'Weekly cash advance', status: 'Open' },
+          { id: 'adv-4', date: '2026-11-22', personType: 'Labour', personId: 'lab-2', amount: 1000, mode: 'UPI', notes: 'Medical expense advance', status: 'Open' },
+          { id: 'adv-5', date: '2026-11-05', personType: 'Driver', personId: 'drv-2', amount: 3000, mode: 'Bank', notes: 'Festival advance (settled)', status: 'Settled' }
+        ]
+      };
+
+      let state = {
+        activeTab: 'overview',
+        monthFilter: '2026-11',
+        freightSearch: '',
+        freightStatusFilter: 'all',
+        advanceRoleFilter: 'all',
+        advanceStatusFilter: 'all',
+        data: loadData()
+      };
+
+      let companyChartInstance = null;
+      let costSplitChartInstance = null;
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.freights) && Array.isArray(parsed.drivers)) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // Storage unavailable in sandboxed context; fall back to in-memory default
+        }
+        return clone(DEFAULT_DATA);
+      }
+
+      const SYNC_CONFIG_KEY = 'translogix_cloud_sync_v1';
+      const CLIENT_ID = 'cli-' + Math.random().toString(36).slice(2, 10);
+      let cloudSync = {
+        connected: false,
+        status: 'local',
+        workspaceId: '',
+        config: null,
+        db: null,
+        unsubscribe: null,
+        lastSyncedAt: ''
+      };
+
+      function updateSyncIndicator() {
+        const dot = document.getElementById('syncDot');
+        const label = document.getElementById('syncLabel');
+        if (!dot || !label) return;
+        if (cloudSync.status === 'connected') {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          label.textContent = 'Synced';
+        } else if (cloudSync.status === 'connecting') {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+          label.textContent = 'Syncing...';
+        } else if (cloudSync.status === 'error') {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          label.textContent = 'Sync Error';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          label.textContent = 'Cloud Sync';
+        }
+      }
+
+      function loadSavedSyncConfig() {
+        try {
+          const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function persistSyncConfig(workspaceId, configObj) {
+        try {
+          if (!workspaceId || !configObj) {
+            localStorage.removeItem(SYNC_CONFIG_KEY);
+          } else {
+            localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({ workspaceId, config: configObj }));
+          }
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      function pushToCloud() {
+        if (!cloudSync.connected || !cloudSync.db || !cloudSync.workspaceId) return;
+        try {
+          const payload = {
+            data: state.data,
+            updatedBy: CLIENT_ID,
+            updatedAt: new Date().toISOString()
+          };
+          cloudSync.db.collection('translogix_workspaces').doc(cloudSync.workspaceId).set(payload, { merge: true })
+            .then(() => {
+              cloudSync.lastSyncedAt = new Date().toLocaleTimeString();
+              updateSyncIndicator();
+            })
+            .catch(() => {
+              cloudSync.status = 'error';
+              updateSyncIndicator();
+            });
+        } catch (e) {
+          cloudSync.status = 'error';
+          updateSyncIndicator();
+        }
+      }
+
+      function disconnectCloudSync(silent) {
+        if (typeof cloudSync.unsubscribe === 'function') {
+          try { cloudSync.unsubscribe(); } catch (e) {}
+        }
+        cloudSync.unsubscribe = null;
+        cloudSync.connected = false;
+        cloudSync.status = 'local';
+        cloudSync.db = null;
+        cloudSync.workspaceId = '';
+        cloudSync.config = null;
+        persistSyncConfig(null, null);
+        updateSyncIndicator();
+        if (!silent) showToast('Disconnected from Cloud Sync (Local mode active)');
+      }
+
+      function connectCloudSync(workspaceId, configObj, silent) {
+        if (typeof firebase === 'undefined' || !firebase.firestore) {
+          showToast('Cloud Sync library not loaded yet. Check internet connection.', 'error');
+          return false;
+        }
+        const cleanWorkspace = String(workspaceId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+        if (!cleanWorkspace || !configObj || !configObj.projectId || !configObj.apiKey) {
+          showToast('Enter a Workspace ID and valid Firebase config JSON', 'error');
+          return false;
+        }
+        try {
+          if (typeof cloudSync.unsubscribe === 'function') {
+            cloudSync.unsubscribe();
+          }
+          cloudSync.status = 'connecting';
+          updateSyncIndicator();
+
+          const appName = 'translogix-' + configObj.projectId;
+          let app = firebase.apps.find(a => a.name === appName);
+          if (!app) {
+            app = firebase.initializeApp(configObj, appName);
+          }
+          const db = app.firestore();
+          cloudSync.db = db;
+          cloudSync.workspaceId = cleanWorkspace;
+          cloudSync.config = configObj;
+
+          const docRef = db.collection('translogix_workspaces').doc(cleanWorkspace);
+          cloudSync.unsubscribe = docRef.onSnapshot((snap) => {
+            cloudSync.connected = true;
+            cloudSync.status = 'connected';
+            cloudSync.lastSyncedAt = new Date().toLocaleTimeString();
+            updateSyncIndicator();
+            if (snap.exists) {
+              const remote = snap.data();
+              if (remote && remote.data && remote.updatedBy !== CLIENT_ID) {
+                state.data = {
+                  drivers: remote.data.drivers || [],
+                  labourers: remote.data.labourers || [],
+                  freights: remote.data.freights || [],
+                  labourLogs: remote.data.labourLogs || [],
+                  advances: remote.data.advances || []
+                };
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data)); } catch (e) {}
+                renderAll();
+                showToast('Synced live update from another device');
+              }
+            } else {
+              pushToCloud();
+            }
+          }, () => {
+            cloudSync.status = 'error';
+            cloudSync.connected = false;
+            updateSyncIndicator();
+            if (!silent) showToast('Firestore sync error — check your Firebase rules or config', 'error');
+          });
+
+          persistSyncConfig(cleanWorkspace, configObj);
+          if (!silent) showToast('Cloud Sync connected for workspace: ' + cleanWorkspace);
+          return true;
+        } catch (err) {
+          cloudSync.status = 'error';
+          updateSyncIndicator();
+          if (!silent) showToast('Could not connect: ' + (err.message || 'Invalid config'), 'error');
+          return false;
+        }
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+        } catch (e) {
+          // Ignore storage quota / restriction errors
+        }
+        if (cloudSync.connected) {
+          pushToCloud();
+        }
+      }
+
+      function uid(prefix) {
+        return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      }
+
+      function formatINR(num) {
+        const val = Number(num);
+        if (!Number.isFinite(val)) return '₹0';
+        const sign = val < 0 ? '-' : '';
+        return sign + '₹' + Math.round(Math.abs(val)).toLocaleString('en-IN');
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function matchesMonth(dateStr) {
+        if (state.monthFilter === 'all') return true;
+        return typeof dateStr === 'string' && dateStr.startsWith(state.monthFilter);
+      }
+
+      function getDriverById(id) {
+        return state.data.drivers.find(d => d.id === id) || null;
+      }
+
+      function getLabourerById(id) {
+        return state.data.labourers.find(l => l.id === id) || null;
+      }
+
+      function getPersonName(type, id) {
+        if (type === 'Driver') {
+          const d = getDriverById(id);
+          return d ? d.name : 'Unknown Driver';
+        }
+        const l = getLabourerById(id);
+        return l ? l.name : 'Unknown Labourer';
+      }
+
+      function getOpenAdvancesFor(personType, personId) {
+        return state.data.advances
+          .filter(a => a.personType === personType && a.personId === personId && a.status === 'Open' && matchesMonth(a.date))
+          .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+      }
+
+      function calcDriverPayroll(driver) {
+        const base = Math.max(0, Number(driver.monthlySalary) || 0);
+        const monthDays = Math.max(1, Number(driver.monthDays) || 30);
+        const daysOff = Math.max(0, Math.min(monthDays, Number(driver.daysOff) || 0));
+        const bhatta = Math.max(0, Number(driver.bhatta) || 0);
+        const dailyRate = base / monthDays;
+        const offDeduction = Math.round(dailyRate * daysOff);
+        const earned = Math.max(0, base - offDeduction) + bhatta;
+        const openAdvances = getOpenAdvancesFor('Driver', driver.id);
+        const netPayable = earned - openAdvances;
+        return { base, monthDays, daysOff, workingDays: monthDays - daysOff, bhatta, dailyRate, offDeduction, earned, openAdvances, netPayable };
+      }
+
+      function calcLabourSummary(labourer) {
+        const logs = state.data.labourLogs.filter(l => l.labourerId === labourer.id && matchesMonth(l.date));
+        const totalEarned = logs.reduce((s, l) => s + (Number(l.cost) || 0), 0);
+        const openAdvances = getOpenAdvancesFor('Labour', labourer.id);
+        const netPayable = totalEarned - openAdvances;
+        return { count: logs.length, totalEarned, openAdvances, netPayable };
+      }
+
+      function showToast(message, type) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const bg = type === 'error' ? 'bg-rose-600' : type === 'warn' ? 'bg-amber-600' : 'bg-slate-900';
+        el.className = `${bg} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg shadow-lg pointer-events-auto transition-opacity duration-300`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      // ==================== RENDERING ====================
+      function renderAll() {
+        updateMonthOptions();
+        updateBadges();
+        renderOverview();
+        renderFreight();
+        renderDrivers();
+        renderLabour();
+        renderAdvances();
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function updateMonthOptions() {
+        const select = document.getElementById('monthFilter');
+        const months = new Set(['2026-11', '2026-10', '2026-12']);
+        state.data.freights.forEach(f => { if (f.date && f.date.length >= 7) months.add(f.date.slice(0, 7)); });
+        state.data.labourLogs.forEach(l => { if (l.date && l.date.length >= 7) months.add(l.date.slice(0, 7)); });
+        state.data.advances.forEach(a => { if (a.date && a.date.length >= 7) months.add(a.date.slice(0, 7)); });
+        const sorted = Array.from(months).sort().reverse();
+        const currentVal = state.monthFilter;
+        const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        select.innerHTML = '<option value="all">All Months</option>' + sorted.map(m => {
+          const parts = m.split('-');
+          const label = (monthNames[parseInt(parts[1], 10) - 1] || parts[1]) + ' ' + parts[0];
+          return `<option value="${m}" ${m === currentVal ? 'selected' : ''}>${label}</option>`;
+        }).join('');
+      }
+
+      function updateBadges() {
+        const freights = state.data.freights.filter(f => matchesMonth(f.date));
+        const openAdv = state.data.advances.filter(a => a.status === 'Open' && matchesMonth(a.date));
+        document.getElementById('badge-freight').textContent = freights.length;
+        document.getElementById('badge-drivers').textContent = state.data.drivers.length;
+        document.getElementById('badge-labour').textContent = state.data.labourers.length;
+        document.getElementById('badge-advances').textContent = openAdv.length;
+      }
+
+      function renderOverview() {
+        const freights = state.data.freights.filter(f => matchesMonth(f.date));
+        const labourLogs = state.data.labourLogs.filter(l => matchesMonth(l.date));
+        const openAdvances = state.data.advances.filter(a => a.status === 'Open' && matchesMonth(a.date));
+
+        const totalFreight = freights.reduce((s, f) => s + (Number(f.freightAmount) || 0), 0);
+        const totalLabourFromLogs = labourLogs.reduce((s, l) => s + (Number(l.cost) || 0), 0);
+        const totalLabourFromTrips = freights.reduce((s, f) => s + (Number(f.labourCost) || 0), 0);
+        const totalLabourCost = Math.max(totalLabourFromLogs, totalLabourFromTrips);
+
+        const labourOpenAdv = openAdvances.filter(a => a.personType === 'Labour').reduce((s, a) => s + (Number(a.amount) || 0), 0);
+        const driverOpenAdv = openAdvances.filter(a => a.personType === 'Driver').reduce((s, a) => s + (Number(a.amount) || 0), 0);
+        const totalOpenAdv = labourOpenAdv + driverOpenAdv;
+
+        const driverPayrolls = state.data.drivers.map(calcDriverPayroll);
+        const totalDriverEarned = driverPayrolls.reduce((s, p) => s + p.earned, 0);
+        const totalDriverNet = driverPayrolls.reduce((s, p) => s + p.netPayable, 0);
+
+        const netMargin = totalFreight - totalLabourCost - totalDriverEarned;
+
+        document.getElementById('kpi-freight').textContent = formatINR(totalFreight);
+        document.getElementById('kpi-freight-sub').textContent = `${freights.length} trip${freights.length === 1 ? '' : 's'} logged`;
+
+        document.getElementById('kpi-labour').textContent = formatINR(totalLabourCost);
+        document.getElementById('kpi-labour-sub').textContent = `Open labour adv: ${formatINR(labourOpenAdv)}`;
+
+        document.getElementById('kpi-drivers').textContent = formatINR(totalDriverNet);
+        document.getElementById('kpi-drivers-sub').textContent = `Earned ${formatINR(totalDriverEarned)} − Adv ${formatINR(driverOpenAdv)}`;
+
+        document.getElementById('kpi-advances').textContent = formatINR(totalOpenAdv);
+        document.getElementById('kpi-advances-sub').textContent = `${openAdvances.length} open (Drv ${formatINR(driverOpenAdv)} / Lab ${formatINR(labourOpenAdv)})`;
+
+        const marginEl = document.getElementById('kpi-margin');
+        marginEl.textContent = formatINR(netMargin);
+        marginEl.className = `mt-2 text-2xl font-bold ${netMargin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+
+        // Recent freight list
+        const recentFreightEl = document.getElementById('overview-recent-freight');
+        const recent = [...freights].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+        if (recent.length === 0) {
+          recentFreightEl.innerHTML = '<p class="py-6 text-center text-sm text-slate-400">No freight trips for this period.</p>';
+        } else {
+          recentFreightEl.innerHTML = recent.map(f => `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(f.company)}</p>
+                <p class="text-xs text-slate-500 truncate">${escapeHtml(f.material)} &bull; ${escapeHtml(f.origin)} &rarr; ${escapeHtml(f.destination)}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-sm font-bold text-slate-900">${formatINR(f.freightAmount)}</p>
+                <span class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full ${statusBadgeClass(f.status)}">${escapeHtml(f.status)}</span>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        // Open advances list
+        const openAdvEl = document.getElementById('overview-open-advances');
+        const topAdv = [...openAdvances].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+        if (topAdv.length === 0) {
+          openAdvEl.innerHTML = '<p class="py-6 text-center text-sm text-slate-400">All advances are settled for this period.</p>';
+        } else {
+          openAdvEl.innerHTML = topAdv.map(a => `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <p class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(getPersonName(a.personType, a.personId))}</p>
+                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${a.personType === 'Driver' ? 'bg-sky-100 text-sky-800' : 'bg-orange-100 text-orange-800'}">${escapeHtml(a.personType)}</span>
+                </div>
+                <p class="text-xs text-slate-500 truncate">${escapeHtml(a.date)} &bull; ${escapeHtml(a.mode)} &bull; ${escapeHtml(a.notes || 'Advance')}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-sm font-bold text-amber-700">${formatINR(a.amount)}</p>
+                <button type="button" data-action="toggle-advance" data-id="${escapeHtml(a.id)}" class="text-[11px] font-medium text-indigo-600 hover:underline">Mark Settled</button>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        renderCharts(freights, totalLabourCost, totalDriverEarned, Math.max(0, netMargin));
+      }
+
+      function renderCharts(freights, totalLabourCost, totalDriverEarned, positiveMargin) {
+        if (typeof Chart === 'undefined') return;
+
+        // 1. Company Revenue Bar Chart
+        const companyMap = {};
+        freights.forEach(f => {
+          const key = f.company || 'Other';
+          companyMap[key] = (companyMap[key] || 0) + (Number(f.freightAmount) || 0);
+        });
+        const labels = Object.keys(companyMap);
+        const values = Object.values(companyMap);
+
+        const ctx1 = document.getElementById('companyChart');
+        if (companyChartInstance) companyChartInstance.destroy();
+        companyChartInstance = new Chart(ctx1, {
+          type: 'bar',
+          data: {
+            labels: labels.length ? labels : ['No Data'],
+            datasets: [{
+              label: 'Freight (₹)',
+              data: values.length ? values : [0],
+              backgroundColor: '#4f46e5',
+              borderRadius: 6,
+              maxBarThickness: 44
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => formatINR(ctx.parsed.y)
+                }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  callback: (v) => '₹' + Number(v).toLocaleString('en-IN')
+                },
+                grid: { color: '#f1f5f9' }
+              },
+              x: {
+                grid: { display: false }
+              }
+            }
+          }
+        });
+
+        // 2. Cost Split Doughnut Chart
+        const ctx2 = document.getElementById('costSplitChart');
+        if (costSplitChartInstance) costSplitChartInstance.destroy();
+        const hasValues = (totalLabourCost + totalDriverEarned + positiveMargin) > 0;
+        costSplitChartInstance = new Chart(ctx2, {
+          type: 'doughnut',
+          data: {
+            labels: hasValues ? ['Labour Cost', 'Driver Payroll', 'Net Margin'] : ['No Data'],
+            datasets: [{
+              data: hasValues ? [totalLabourCost, totalDriverEarned, positiveMargin] : [1],
+              backgroundColor: hasValues ? ['#f97316', '#0284c7', '#10b981'] : ['#e2e8f0'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { boxWidth: 12, padding: 14, font: { size: 12 } }
+              },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => hasValues ? `${ctx.label}: ${formatINR(ctx.parsed)}` : 'No data'
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function statusBadgeClass(status) {
+        if (status === 'Paid') return 'bg-emerald-100 text-emerald-800';
+        if (status === 'Delivered') return 'bg-sky-100 text-sky-800';
+        return 'bg-amber-100 text-amber-800';
+      }
+
+      function renderFreight() {
+        const q = state.freightSearch.trim().toLowerCase();
+        const filtered = state.data.freights.filter(f => {
+          if (!matchesMonth(f.date)) return false;
+          if (state.freightStatusFilter !== 'all' && f.status !== state.freightStatusFilter) return false;
+          if (!q) return true;
+          const driver = getDriverById(f.driverId);
+          const hay = [f.company, f.material, f.origin, f.destination, f.vehicleNo, driver ? driver.name : ''].join(' ').toLowerCase();
+          return hay.includes(q);
+        }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        const tbody = document.getElementById('freightTableBody');
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-400">No matching freight trips found. Click "Add Freight Trip" to create one.</td></tr>';
+        } else {
+          tbody.innerHTML = filtered.map(f => {
+            const driver = getDriverById(f.driverId);
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-4 whitespace-nowrap text-slate-600">${escapeHtml(f.date)}</td>
+                <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(f.company)}</td>
+                <td class="py-3 px-4 text-slate-700">${escapeHtml(f.material)}</td>
+                <td class="py-3 px-4 text-slate-600">
+                  <span class="font-medium text-slate-800">${escapeHtml(f.origin)}</span>
+                  <span class="text-slate-400 mx-1">&rarr;</span>
+                  <span>${escapeHtml(f.destination)}</span>
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <div class="text-slate-800 font-medium">${escapeHtml(f.vehicleNo || '—')}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(driver ? driver.name : 'Unassigned')}</div>
+                </td>
+                <td class="py-3 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${formatINR(f.freightAmount)}</td>
+                <td class="py-3 px-4 text-right text-orange-700 font-medium whitespace-nowrap">${formatINR(f.labourCost)}</td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <span class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full ${statusBadgeClass(f.status)}">${escapeHtml(f.status)}</span>
+                </td>
+                <td class="py-3 px-4 text-right whitespace-nowrap">
+                  <button type="button" data-action="edit-freight" data-id="${escapeHtml(f.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 rounded" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button type="button" data-action="delete-freight" data-id="${escapeHtml(f.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 rounded" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        const sumFreight = filtered.reduce((s, f) => s + (Number(f.freightAmount) || 0), 0);
+        const sumLabour = filtered.reduce((s, f) => s + (Number(f.labourCost) || 0), 0);
+        document.getElementById('freightTotalsBar').innerHTML = `
+          <span>Showing <strong>${filtered.length}</strong> trip${filtered.length === 1 ? '' : 's'}</span>
+          <div class="flex flex-wrap gap-4">
+            <span>Total Freight: <strong class="text-slate-900">${formatINR(sumFreight)}</strong></span>
+            <span>Trip Labour Cost: <strong class="text-orange-700">${formatINR(sumLabour)}</strong></span>
+          </div>
+        `;
+      }
+
+      function renderDrivers() {
+        const grid = document.getElementById('driversGrid');
+        if (state.data.drivers.length === 0) {
+          grid.innerHTML = '<div class="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-400">No drivers added yet. Click "Add Driver" to manage salaries and days off.</div>';
+          return;
+        }
+
+        grid.innerHTML = state.data.drivers.map(d => {
+          const p = calcDriverPayroll(d);
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center shrink-0">
+                    ${escapeHtml((d.name || 'D').slice(0, 2).toUpperCase())}
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-base font-bold text-slate-900 truncate">${escapeHtml(d.name)}</h3>
+                    <p class="text-xs text-slate-500 truncate">${escapeHtml(d.vehicleNo || 'No vehicle')} &bull; ${escapeHtml(d.phone || 'No phone')}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-action="quick-advance-driver" data-id="${escapeHtml(d.id)}" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 transition">+ Advance</button>
+                  <button type="button" data-action="edit-driver" data-id="${escapeHtml(d.id)}" class="p-1.5 text-slate-400 hover:text-indigo-600 rounded" title="Edit Driver"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button type="button" data-action="delete-driver" data-id="${escapeHtml(d.id)}" class="p-1.5 text-slate-400 hover:text-rose-600 rounded" title="Delete Driver"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+
+              <!-- Interactive Days Off Control -->
+              <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="text-xs font-semibold text-slate-700">Days Off (Leave / Absent)</p>
+                  <p class="text-[11px] text-slate-500">Worked ${p.workingDays} of ${p.monthDays} days &bull; ${formatINR(p.dailyRate)}/day</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-action="driver-daysoff-dec" data-id="${escapeHtml(d.id)}" aria-label="Decrease days off" class="w-8 h-8 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold hover:bg-slate-100 flex items-center justify-center">&minus;</button>
+                  <span class="w-10 text-center text-base font-bold text-slate-900">${p.daysOff}</span>
+                  <button type="button" data-action="driver-daysoff-inc" data-id="${escapeHtml(d.id)}" aria-label="Increase days off" class="w-8 h-8 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold hover:bg-slate-100 flex items-center justify-center">+</button>
+                </div>
+              </div>
+
+              <!-- Salary Breakdown -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div class="bg-slate-50 rounded-lg p-2.5">
+                  <span class="text-slate-500 block">Base Salary</span>
+                  <span class="font-semibold text-slate-900">${formatINR(p.base)}</span>
+                </div>
+                <div class="bg-rose-50 rounded-lg p-2.5">
+                  <span class="text-rose-600 block">Off Deduction</span>
+                  <span class="font-semibold text-rose-700">-${formatINR(p.offDeduction)}</span>
+                </div>
+                <div class="bg-emerald-50 rounded-lg p-2.5">
+                  <span class="text-emerald-700 block">Bhatta / Bonus</span>
+                  <span class="font-semibold text-emerald-800">+${formatINR(p.bhatta)}</span>
+                </div>
+                <div class="bg-amber-50 rounded-lg p-2.5">
+                  <span class="text-amber-700 block">Open Advance</span>
+                  <span class="font-semibold text-amber-800">-${formatINR(p.openAdvances)}</span>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Net Payable Salary</span>
+                <span class="text-xl font-bold ${p.netPayable >= 0 ? 'text-indigo-700' : 'text-rose-600'}">${formatINR(p.netPayable)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderLabour() {
+        const sumBody = document.getElementById('labourSummaryBody');
+        if (state.data.labourers.length === 0) {
+          sumBody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">No labourers added yet.</td></tr>';
+        } else {
+          sumBody.innerHTML = state.data.labourers.map(l => {
+            const s = calcLabourSummary(l);
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-4 font-semibold text-slate-900">
+                  <div>${escapeHtml(l.name)}</div>
+                  <div class="text-xs text-slate-500 font-normal">${escapeHtml(l.phone || '')}</div>
+                </td>
+                <td class="py-3 px-4 text-slate-600">${escapeHtml(l.role || 'Labour')}</td>
+                <td class="py-3 px-4 text-right text-slate-700 whitespace-nowrap">${formatINR(l.dailyRate)}</td>
+                <td class="py-3 px-4 text-right text-slate-700">${s.count}</td>
+                <td class="py-3 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${formatINR(s.totalEarned)}</td>
+                <td class="py-3 px-4 text-right font-semibold text-amber-700 whitespace-nowrap">-${formatINR(s.openAdvances)}</td>
+                <td class="py-3 px-4 text-right font-bold ${s.netPayable >= 0 ? 'text-emerald-700' : 'text-rose-600'} whitespace-nowrap">${formatINR(s.netPayable)}</td>
+                <td class="py-3 px-4 text-right whitespace-nowrap">
+                  <button type="button" data-action="quick-advance-labour" data-id="${escapeHtml(l.id)}" class="text-xs font-medium px-2 py-1 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 mr-1">+ Adv</button>
+                  <button type="button" data-action="edit-labourer" data-id="${escapeHtml(l.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 rounded" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button type="button" data-action="delete-labourer" data-id="${escapeHtml(l.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 rounded" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        const logBody = document.getElementById('labourLogBody');
+        const logs = state.data.labourLogs
+          .filter(l => matchesMonth(l.date))
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        if (logs.length === 0) {
+          logBody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No labour work logs for this period.</td></tr>';
+        } else {
+          logBody.innerHTML = logs.map(l => {
+            const worker = getLabourerById(l.labourerId);
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-4 whitespace-nowrap text-slate-600">${escapeHtml(l.date)}</td>
+                <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(worker ? worker.name : 'Unknown')}</td>
+                <td class="py-3 px-4 text-slate-700">${escapeHtml(l.company || 'General')}</td>
+                <td class="py-3 px-4 text-slate-600">${escapeHtml(l.description)}</td>
+                <td class="py-3 px-4 text-right font-semibold text-orange-700 whitespace-nowrap">${formatINR(l.cost)}</td>
+                <td class="py-3 px-4 text-right whitespace-nowrap">
+                  <button type="button" data-action="delete-labour-log" data-id="${escapeHtml(l.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 rounded" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderAdvances() {
+        const filtered = state.data.advances.filter(a => {
+          if (!matchesMonth(a.date)) return false;
+          if (state.advanceRoleFilter !== 'all' && a.personType !== state.advanceRoleFilter) return false;
+          if (state.advanceStatusFilter !== 'all' && a.status !== state.advanceStatusFilter) return false;
+          return true;
+        }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        const openSum = filtered.filter(a => a.status === 'Open').reduce((s, a) => s + (Number(a.amount) || 0), 0);
+        const settledSum = filtered.filter(a => a.status === 'Settled').reduce((s, a) => s + (Number(a.amount) || 0), 0);
+
+        document.getElementById('advanceTotalsSummary').innerHTML = `
+          Open: <strong class="text-amber-700">${formatINR(openSum)}</strong> &bull;
+          Settled: <strong class="text-emerald-700">${formatINR(settledSum)}</strong>
+        `;
+
+        const tbody = document.getElementById('advancesTableBody');
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-slate-400">No advance records match the current filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(a => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3 px-4 whitespace-nowrap text-slate-600">${escapeHtml(a.date)}</td>
+            <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(getPersonName(a.personType, a.personId))}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${a.personType === 'Driver' ? 'bg-sky-100 text-sky-800' : 'bg-orange-100 text-orange-800'}">${escapeHtml(a.personType)}</span>
+            </td>
+            <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(a.mode || 'Cash')}</td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(a.notes || '—')}</td>
+            <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${formatINR(a.amount)}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${a.status === 'Open' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(a.status)}</span>
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <button type="button" data-action="toggle-advance" data-id="${escapeHtml(a.id)}" class="text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 mr-1">
+                ${a.status === 'Open' ? 'Settle' : 'Reopen'}
+              </button>
+              <button type="button" data-action="delete-advance" data-id="${escapeHtml(a.id)}" class="p-1.5 text-slate-500 hover:text-rose-600 rounded" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // ==================== TAB SWITCHING ====================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.setAttribute('data-active', btn.dataset.tab === tabName ? 'true' : 'false');
+        });
+        ['overview', 'freight', 'drivers', 'labour', 'advances'].forEach(t => {
+          const sec = document.getElementById('view-' + t);
+          if (sec) sec.classList.toggle('hidden', t !== tabName);
+        });
+        if (tabName === 'overview') {
+          renderOverview();
+        }
+      }
+
+      // ==================== MODAL SYSTEM ====================
+      const modalOverlay = document.getElementById('modalOverlay');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalBody = document.getElementById('modalBody');
+
+      function openModal(title, html) {
+        modalTitle.textContent = title;
+        modalBody.innerHTML = html;
+        modalOverlay.classList.remove('hidden');
+        modalOverlay.classList.add('flex');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function closeModal() {
+        modalOverlay.classList.add('hidden');
+        modalOverlay.classList.remove('flex');
+        modalBody.innerHTML = '';
+      }
+
+      function todayISO() {
+        return state.monthFilter !== 'all' ? state.monthFilter + '-30' : '2026-11-30';
+      }
+
+      // 1. Quick Add Launcher
+      function openQuickAddModal() {
+        openModal('Add New Entry', `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" id="qa-freight" class="p-4 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/50 text-left transition">
+              <div class="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center mb-2"><i data-lucide="package" class="w-5 h-5"></i></div>
+              <p class="font-semibold text-sm text-slate-900">Freight Trip</p>
+              <p class="text-xs text-slate-500 mt-0.5">Company, material, route &amp; freight ₹</p>
+            </button>
+            <button type="button" id="qa-advance" class="p-4 rounded-xl border border-slate-200 hover:border-amber-500 hover:bg-amber-50/50 text-left transition">
+              <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center mb-2"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+              <p class="font-semibold text-sm text-slate-900">Driver / Labour Advance</p>
+              <p class="text-xs text-slate-500 mt-0.5">Auto-deducted from salary or wages</p>
+            </button>
+            <button type="button" id="qa-labour-work" class="p-4 rounded-xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50/50 text-left transition">
+              <div class="w-9 h-9 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center mb-2"><i data-lucide="hard-hat" class="w-5 h-5"></i></div>
+              <p class="font-semibold text-sm text-slate-900">Labour Work Cost</p>
+              <p class="text-xs text-slate-500 mt-0.5">Log loading/unloading or daily wage</p>
+            </button>
+            <button type="button" id="qa-driver" class="p-4 rounded-xl border border-slate-200 hover:border-sky-500 hover:bg-sky-50/50 text-left transition">
+              <div class="w-9 h-9 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center mb-2"><i data-lucide="user-plus" class="w-5 h-5"></i></div>
+              <p class="font-semibold text-sm text-slate-900">New Driver</p>
+              <p class="text-xs text-slate-500 mt-0.5">Monthly salary &amp; days-off tracking</p>
+            </button>
+          </div>
+        `);
+        document.getElementById('qa-freight').addEventListener('click', () => openFreightModal(null));
+        document.getElementById('qa-advance').addEventListener('click', () => openAdvanceModal());
+        document.getElementById('qa-labour-work').addEventListener('click', () => openLabourWorkModal());
+        document.getElementById('qa-driver').addEventListener('click', () => openDriverModal(null));
+      }
+
+      // 2. Freight Form Modal
+      function openFreightModal(existingId) {
+        const item = existingId ? state.data.freights.find(f => f.id === existingId) : null;
+        const driverOpts = '<option value="">— Unassigned —</option>' + state.data.drivers.map(d =>
+          `<option value="${escapeHtml(d.id)}" ${item && item.driverId === d.id ? 'selected' : ''}>${escapeHtml(d.name)} (${escapeHtml(d.vehicleNo || 'No Vehicle')})</option>`
+        ).join('');
+
+        openModal(item ? 'Edit Freight Trip' : 'Add Freight Trip', `
+          <form id="freightForm" class="space-y-3.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+                <input name="date" type="date" required value="${escapeHtml(item ? item.date : todayISO())}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                <select name="status" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="In Transit" ${item && item.status === 'In Transit' ? 'selected' : ''}>In Transit</option>
+                  <option value="Delivered" ${!item || item.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+                  <option value="Paid" ${item && item.status === 'Paid' ? 'selected' : ''}>Paid</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Company Name (Who has freight) *</label>
+              <input name="company" type="text" required placeholder="e.g., Bajaj Auto Ancillaries" value="${escapeHtml(item ? item.company : '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">What (Material / Cargo &amp; Weight) *</label>
+              <input name="material" type="text" required placeholder="e.g., Steel Coils (10 Ton)" value="${escapeHtml(item ? item.material : '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">From (Origin) *</label>
+                <input name="origin" type="text" required placeholder="e.g., Chakan MIDC, Pune" value="${escapeHtml(item ? item.origin : '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">To (Destination) *</label>
+                <input name="destination" type="text" required placeholder="e.g., Navi Mumbai" value="${escapeHtml(item ? item.destination : '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Assigned Driver</label>
+                <select name="driverId" id="freightDriverSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">${driverOpts}</select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Vehicle Number</label>
+                <input name="vehicleNo" id="freightVehicleInput" type="text" placeholder="e.g., MH-14-GD-4821" value="${escapeHtml(item ? item.vehicleNo : '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Freight Amount (₹) *</label>
+                <input name="freightAmount" type="number" min="0" step="1" required value="${item ? item.freightAmount : ''}" placeholder="25000" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Trip Labour Cost (₹)</label>
+                <input name="labourCost" type="number" min="0" step="1" value="${item ? item.labourCost : 0}" placeholder="2000" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+              <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">${item ? 'Save Changes' : 'Add Freight'}</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        document.getElementById('freightDriverSelect').addEventListener('change', (e) => {
+          const drv = getDriverById(e.target.value);
+          const vInput = document.getElementById('freightVehicleInput');
+          if (drv && drv.vehicleNo && !vInput.value.trim()) {
+            vInput.value = drv.vehicleNo;
+          }
+        });
+
+        document.getElementById('freightForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const record = {
+            id: item ? item.id : uid('frt'),
+            date: fd.get('date'),
+            company: String(fd.get('company')).trim(),
+            material: String(fd.get('material')).trim(),
+            origin: String(fd.get('origin')).trim(),
+            destination: String(fd.get('destination')).trim(),
+            driverId: fd.get('driverId'),
+            vehicleNo: String(fd.get('vehicleNo')).trim(),
+            freightAmount: Number(fd.get('freightAmount')) || 0,
+            labourCost: Number(fd.get('labourCost')) || 0,
+            status: fd.get('status')
+          };
+          if (item) {
+            const idx = state.data.freights.findIndex(f => f.id === item.id);
+            if (idx >= 0) state.data.freights[idx] = record;
+            showToast('Freight trip updated');
+          } else {
+            state.data.freights.unshift(record);
+            showToast('Freight trip added');
+          }
+          saveData();
+          closeModal();
+          renderAll();
+        });
+      }
+
+      // 3. Driver Modal
+      function openDriverModal(existingId) {
+        const item = existingId ? state.data.drivers.find(d => d.id === existingId) : null;
+        openModal(item ? 'Edit Driver' : 'Add Driver', `
+          <form id="driverForm" class="space-y-3.5 text-sm">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Driver Full Name *</label>
+              <input name="name" type="text" required value="${escapeHtml(item ? item.name : '')}" placeholder="e.g., Rajesh Patil" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
+                <input name="phone" type="text" value="${escapeHtml(item ? item.phone : '')}" placeholder="98230 XXXXX" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Assigned Vehicle No.</label>
+                <input name="vehicleNo" type="text" value="${escapeHtml(item ? item.vehicleNo : '')}" placeholder="MH-14-GD-4821" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Monthly Base Salary (₹) *</label>
+                <input name="monthlySalary" type="number" min="0" step="1" required value="${item ? item.monthlySalary : 22000}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Days in Month (for proration)</label>
+                <input name="monthDays" type="number" min="1" max="31" required value="${item ? item.monthDays : 30}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Days Off Taken</label>
+                <input name="daysOff" type="number" min="0" max="31" value="${item ? item.daysOff : 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Trip Bhatta / Allowance (₹)</label>
+                <input name="bhatta" type="number" min="0" step="1" value="${item ? item.bhatta : 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+              <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">${item ? 'Save Changes' : 'Add Driver'}</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        document.getElementById('driverForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const monthDays = Math.max(1, Number(fd.get('monthDays')) || 30);
+          const record = {
+            id: item ? item.id : uid('drv'),
+            name: String(fd.get('name')).trim(),
+            phone: String(fd.get('phone')).trim(),
+            vehicleNo: String(fd.get('vehicleNo')).trim(),
+            monthlySalary: Math.max(0, Number(fd.get('monthlySalary')) || 0),
+            monthDays,
+            daysOff: Math.max(0, Math.min(monthDays, Number(fd.get('daysOff')) || 0)),
+            bhatta: Math.max(0, Number(fd.get('bhatta')) || 0)
+          };
+          if (item) {
+            const idx = state.data.drivers.findIndex(d => d.id === item.id);
+            if (idx >= 0) state.data.drivers[idx] = record;
+            showToast('Driver updated');
+          } else {
+            state.data.drivers.push(record);
+            showToast('Driver added');
+          }
+          saveData();
+          closeModal();
+          renderAll();
+        });
+      }
+
+      // 4. Labourer Modal
+      function openLabourerModal(existingId) {
+        const item = existingId ? state.data.labourers.find(l => l.id === existingId) : null;
+        openModal(item ? 'Edit Labourer' : 'Add Labourer', `
+          <form id="labourerForm" class="space-y-3.5 text-sm">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Labourer Name *</label>
+              <input name="name" type="text" required value="${escapeHtml(item ? item.name : '')}" placeholder="e.g., Ramesh Pawar" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Role / Type</label>
+                <input name="role" type="text" value="${escapeHtml(item ? item.role : 'Loader / Unloader')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+                <input name="phone" type="text" value="${escapeHtml(item ? item.phone : '')}" placeholder="98501 XXXXX" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Standard Daily Rate (₹)</label>
+              <input name="dailyRate" type="number" min="0" step="1" value="${item ? item.dailyRate : 750}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+              <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">${item ? 'Save Changes' : 'Add Labourer'}</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        document.getElementById('labourerForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const record = {
+            id: item ? item.id : uid('lab'),
+            name: String(fd.get('name')).trim(),
+            role: String(fd.get('role')).trim() || 'Loader',
+            phone: String(fd.get('phone')).trim(),
+            dailyRate: Math.max(0, Number(fd.get('dailyRate')) || 0)
+          };
+          if (item) {
+            const idx = state.data.labourers.findIndex(l => l.id === item.id);
+            if (idx >= 0) state.data.labourers[idx] = record;
+            showToast('Labourer updated');
+          } else {
+            state.data.labourers.push(record);
+            showToast('Labourer added');
+          }
+          saveData();
+          closeModal();
+          renderAll();
+        });
+      }
+
+      // 5. Log Labour Work Cost Modal
+      function openLabourWorkModal() {
+        if (state.data.labourers.length === 0) {
+          showToast('Add a labourer first before logging work', 'warn');
+          openLabourerModal(null);
+          return;
+        }
+        const labOpts = state.data.labourers.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)} (Rate ₹${l.dailyRate})</option>`).join('');
+        const companies = Array.from(new Set(state.data.freights.map(f => f.company))).filter(Boolean);
+        const companyList = companies.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+
+        openModal('Log Labour Work Cost', `
+          <form id="labourWorkForm" class="space-y-3.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+                <input name="date" type="date" required value="${todayISO()}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Labourer *</label>
+                <select name="labourerId" id="lwLabourerSelect" required class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">${labOpts}</select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Company / Freight Site</label>
+              <input name="company" list="companyDatalist" type="text" placeholder="e.g., Bajaj Auto Ancillaries" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <datalist id="companyDatalist">${companyList}</datalist>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Work Description *</label>
+              <input name="description" type="text" required placeholder="e.g., Loading 120 boxes at Bhosari MIDC" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Labour Cost (₹) *</label>
+              <input name="cost" id="lwCostInput" type="number" min="0" step="1" required value="${state.data.labourers[0].dailyRate || 750}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+              <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Save Work Cost</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        document.getElementById('lwLabourerSelect').addEventListener('change', (e) => {
+          const l = getLabourerById(e.target.value);
+          if (l) document.getElementById('lwCostInput').value = l.dailyRate || 0;
+        });
+        document.getElementById('labourWorkForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          state.data.labourLogs.unshift({
+            id: uid('ll'),
+            date: fd.get('date'),
+            labourerId: fd.get('labourerId'),
+            company: String(fd.get('company')).trim() || 'General',
+            description: String(fd.get('description')).trim(),
+            cost: Math.max(0, Number(fd.get('cost')) || 0)
+          });
+          saveData();
+          closeModal();
+          showToast('Labour work cost logged');
+          renderAll();
+        });
+      }
+
+      // 6. Record Advance Modal
+      function openAdvanceModal(defaultType, defaultPersonId) {
+        const initType = defaultType || (state.data.drivers.length ? 'Driver' : 'Labour');
+
+        function buildPersonOptions(role, selectedId) {
+          const list = role === 'Driver' ? state.data.drivers : state.data.labourers;
+          if (!list.length) return '<option value="">No people available</option>';
+          return list.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === selectedId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
+        }
+
+        openModal('Record Advance (Driver or Labour)', `
+          <form id="advanceForm" class="space-y-3.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Person Type *</label>
+                <select name="personType" id="advPersonType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Driver" ${initType === 'Driver' ? 'selected' : ''}>Driver</option>
+                  <option value="Labour" ${initType === 'Labour' ? 'selected' : ''}>Labour</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Select Person *</label>
+                <select name="personId" id="advPersonId" required class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  ${buildPersonOptions(initType, defaultPersonId)}
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+                <input name="date" type="date" required value="${todayISO()}" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (₹) *</label>
+                <input name="amount" type="number" min="1" step="1" required placeholder="2000" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
+                <select name="mode" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank">Bank Transfer</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                <select name="status" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Open" selected>Open (Deduct from Payable)</option>
+                  <option value="Settled">Settled</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Reason / Notes</label>
+              <input name="notes" type="text" placeholder="e.g., Route advance, family expense" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+              <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">Save Advance</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        document.getElementById('advPersonType').addEventListener('change', (e) => {
+          document.getElementById('advPersonId').innerHTML = buildPersonOptions(e.target.value, null);
+        });
+        document.getElementById('advanceForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const pid = fd.get('personId');
+          if (!pid) {
+            showToast('Please add a driver or labourer first', 'error');
+            return;
+          }
+          state.data.advances.unshift({
+            id: uid('adv'),
+            date: fd.get('date'),
+            personType: fd.get('personType'),
+            personId: pid,
+            amount: Math.max(0, Number(fd.get('amount')) || 0),
+            mode: fd.get('mode'),
+            notes: String(fd.get('notes')).trim(),
+            status: fd.get('status')
+          });
+          saveData();
+          closeModal();
+          showToast('Advance recorded');
+          renderAll();
+        });
+      }
+
+      // 7. Data Backup / Export / Reset Modal
+      function openDataModal() {
+        openModal('Export, Backup & Data Controls', `
+          <div class="space-y-4 text-sm">
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2.5">
+              <h4 class="font-semibold text-slate-900">Export CSV Reports</h4>
+              <p class="text-xs text-slate-500">Download clean spreadsheet-ready CSV files for your records.</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="exp-freight" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Freight CSV</button>
+                <button type="button" id="exp-drivers" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Driver Payroll CSV</button>
+                <button type="button" id="exp-labour" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Labour Payable CSV</button>
+                <button type="button" id="exp-advances" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Advances CSV</button>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2.5">
+              <h4 class="font-semibold text-slate-900">Full JSON Backup &amp; Restore</h4>
+              <p class="text-xs text-slate-500">Save all data to a file or restore from a previous backup.</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnExportJson" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Download JSON Backup</button>
+                <button type="button" id="btnImportJson" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Restore JSON</button>
+              </div>
+            </div>
+
+            <div class="bg-rose-50 rounded-xl p-4 border border-rose-200 space-y-2.5">
+              <h4 class="font-semibold text-rose-900">Reset / Clear Data</h4>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnResetDemo" class="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-semibold text-rose-700 hover:bg-rose-100">Load Sample Data</button>
+                <button type="button" id="btnClearAll" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">Clear All Entries</button>
+              </div>
+            </div>
+          </div>
+        `);
+
+        document.getElementById('exp-freight').addEventListener('click', () => downloadCSV('freight_trips.csv',
+          ['Date', 'Company', 'Material', 'Origin', 'Destination', 'Vehicle', 'Driver', 'Freight_INR', 'LabourCost_INR', 'Status'],
+          state.data.freights.map(f => [f.date, f.company, f.material, f.origin, f.destination, f.vehicleNo, (getDriverById(f.driverId) || {}).name || '', f.freightAmount, f.labourCost, f.status])
+        ));
+
+        document.getElementById('exp-drivers').addEventListener('click', () => downloadCSV('driver_payroll.csv',
+          ['Driver', 'Vehicle', 'Phone', 'BaseSalary_INR', 'MonthDays', 'DaysOff', 'OffDeduction_INR', 'Bhatta_INR', 'OpenAdvances_INR', 'NetPayable_INR'],
+          state.data.drivers.map(d => {
+            const p = calcDriverPayroll(d);
+            return [d.name, d.vehicleNo, d.phone, p.base, p.monthDays, p.daysOff, p.offDeduction, p.bhatta, p.openAdvances, p.netPayable];
+          })
+        ));
+
+        document.getElementById('exp-labour').addEventListener('click', () => downloadCSV('labour_payable.csv',
+          ['Labourer', 'Role', 'Phone', 'DailyRate_INR', 'WorkEntries', 'TotalEarned_INR', 'OpenAdvances_INR', 'NetPayable_INR'],
+          state.data.labourers.map(l => {
+            const s = calcLabourSummary(l);
+            return [l.name, l.role, l.phone, l.dailyRate, s.count, s.totalEarned, s.openAdvances, s.netPayable];
+          })
+        ));
+
+        document.getElementById('exp-advances').addEventListener('click', () => downloadCSV('advances.csv',
+          ['Date', 'Person', 'Role', 'Mode', 'Notes', 'Amount_INR', 'Status'],
+          state.data.advances.map(a => [a.date, getPersonName(a.personType, a.personId), a.personType, a.mode, a.notes, a.amount, a.status])
+        ));
+
+        document.getElementById('btnExportJson').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+          triggerDownload(blob, 'translogix_backup.json');
+          showToast('JSON backup downloaded');
+        });
+
+        document.getElementById('btnImportJson').addEventListener('click', () => {
+          document.getElementById('jsonImportInput').click();
+        });
+
+        document.getElementById('btnResetDemo').addEventListener('click', () => {
+          state.data = clone(DEFAULT_DATA);
+          saveData();
+          closeModal();
+          renderAll();
+          showToast('Sample data restored');
+        });
+
+        document.getElementById('btnClearAll').addEventListener('click', () => {
+          state.data = { drivers: [], labourers: [], freights: [], labourLogs: [], advances: [] };
+          saveData();
+          closeModal();
+          renderAll();
+          showToast('All entries cleared', 'warn');
+        });
+      }
+
+      function downloadCSV(filename, headers, rows) {
+        const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
+        triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), filename);
+        showToast('Exported ' + filename);
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // ==================== EVENT LISTENERS ====================
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('monthFilter').addEventListener('change', (e) => {
+        state.monthFilter = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('btnQuickAdd').addEventListener('click', openQuickAddModal);
+      function openCloudSyncModal() {
+        const saved = loadSavedSyncConfig();
+        const wsVal = cloudSync.workspaceId || (saved ? saved.workspaceId : 'my-transport-company');
+        const cfgVal = cloudSync.config ? JSON.stringify(cloudSync.config, null, 2) : (saved && saved.config ? JSON.stringify(saved.config, null, 2) : '');
+        const statusBadge = cloudSync.status === 'connected'
+          ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Connected &amp; Syncing Live</span>'
+          : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">Local Mode (Not Connected)</span>';
+
+        openModal('Real-Time Cloud Sync (Web + Android + Desktop)', `
+          <div class="space-y-4 text-sm">
+            <div class="flex items-center justify-between bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase">Sync Status</p>
+                <p class="text-xs text-slate-600 mt-0.5">${cloudSync.lastSyncedAt ? 'Last synced at ' + escapeHtml(cloudSync.lastSyncedAt) : 'Syncs freight, drivers, labour &amp; advances across all devices'}</p>
+              </div>
+              ${statusBadge}
+            </div>
+
+            <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-xs text-indigo-900 space-y-1">
+              <p class="font-semibold">How to sync Android, Desktop &amp; Website (Free via Firebase):</p>
+              <p>1. Create a free project at <strong>console.firebase.google.com</strong> and enable <strong>Cloud Firestore</strong>.</p>
+              <p>2. Add a Web App in Firebase Project Settings and copy the <code>firebaseConfig</code> JSON.</p>
+              <p>3. Paste it below with the same <strong>Company Sync ID</strong> on your Phone, Desktop, and Website.</p>
+            </div>
+
+            <form id="cloudSyncForm" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Company / Workspace Sync ID *</label>
+                <input id="syncWorkspaceInput" type="text" required value="${escapeHtml(wsVal)}" placeholder="e.g., patil-transport-pune" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Firebase Config JSON *</label>
+                <textarea id="syncConfigInput" rows="6" required placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "projectId": "..."
+}' class="w-full font-mono text-xs border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(cfgVal)}</textarea>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex gap-2">
+                  ${cloudSync.connected ? '<button type="button" id="btnPushNow" class="px-3 py-2 rounded-lg border border-indigo-300 text-indigo-700 text-xs font-semibold hover:bg-indigo-50">Push Local Now</button><button type="button" id="btnDisconnectSync" class="px-3 py-2 rounded-lg border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50">Disconnect</button>' : ''}
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50">Close</button>
+                  <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Connect &amp; Sync</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        `);
+
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        const btnPush = document.getElementById('btnPushNow');
+        if (btnPush) btnPush.addEventListener('click', () => { pushToCloud(); showToast('Pushed local data to cloud'); });
+        const btnDisc = document.getElementById('btnDisconnectSync');
+        if (btnDisc) btnDisc.addEventListener('click', () => { disconnectCloudSync(false); closeModal(); });
+
+        document.getElementById('cloudSyncForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const ws = document.getElementById('syncWorkspaceInput').value;
+          const rawText = document.getElementById('syncConfigInput').value.trim();
+          try {
+            const parsed = JSON.parse(rawText);
+            if (connectCloudSync(ws, parsed, false)) {
+              closeModal();
+            }
+          } catch (err) {
+            showToast('Invalid JSON format — ensure keys & values use double quotes', 'error');
+          }
+        });
+      }
+
+      document.getElementById('btnCloudSync').addEventListener('click', openCloudSyncModal);
+      document.getElementById('btnDataMenu').addEventListener('click', openDataModal);
+      document.getElementById('btnAddFreight').addEventListener('click', () => openFreightModal(null));
+      document.getElementById('btnAddDriver').addEventListener('click', () => openDriverModal(null));
+      document.getElementById('btnAddLabourer').addEventListener('click', () => openLabourerModal(null));
+      document.getElementById('btnAddLabourWork').addEventListener('click', () => openLabourWorkModal());
+      document.getElementById('btnAddAdvance').addEventListener('click', () => openAdvanceModal());
+      document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+
+      modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) closeModal();
+      });
+
+      document.getElementById('freightSearch').addEventListener('input', (e) => {
+        state.freightSearch = e.target.value;
+        renderFreight();
+      });
+
+      document.getElementById('freightStatusFilter').addEventListener('change', (e) => {
+        state.freightStatusFilter = e.target.value;
+        renderFreight();
+      });
+
+      document.getElementById('advanceRoleFilter').addEventListener('change', (e) => {
+        state.advanceRoleFilter = e.target.value;
+        renderAdvances();
+      });
+
+      document.getElementById('advanceStatusFilter').addEventListener('change', (e) => {
+        state.advanceStatusFilter = e.target.value;
+        renderAdvances();
+      });
+
+      document.getElementById('jsonImportInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.freights) || !Array.isArray(parsed.drivers)) {
+              throw new Error('Invalid backup format');
+            }
+            state.data = {
+              drivers: parsed.drivers || [],
+              labourers: parsed.labourers || [],
+              freights: parsed.freights || [],
+              labourLogs: parsed.labourLogs || [],
+              advances: parsed.advances || []
+            };
+            saveData();
+            closeModal();
+            renderAll();
+            showToast('Backup restored successfully');
+          } catch (err) {
+            showToast('Could not read JSON backup file', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Delegated clicks for dynamic elements
+      document.addEventListener('click', (e) => {
+        const gotoBtn = e.target.closest('[data-goto-tab]');
+        if (gotoBtn) {
+          switchTab(gotoBtn.dataset.gotoTab);
+          return;
+        }
+
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+
+        if (action === 'edit-freight') {
+          openFreightModal(id);
+        } else if (action === 'delete-freight') {
+          state.data.freights = state.data.freights.filter(f => f.id !== id);
+          saveData(); renderAll(); showToast('Freight trip deleted', 'warn');
+        } else if (action === 'edit-driver') {
+          openDriverModal(id);
+        } else if (action === 'delete-driver') {
+          state.data.drivers = state.data.drivers.filter(d => d.id !== id);
+          saveData(); renderAll(); showToast('Driver removed', 'warn');
+        } else if (action === 'driver-daysoff-inc') {
+          const d = getDriverById(id);
+          if (d) {
+            d.daysOff = Math.min(d.monthDays || 30, (Number(d.daysOff) || 0) + 1);
+            saveData(); renderAll();
+          }
+        } else if (action === 'driver-daysoff-dec') {
+          const d = getDriverById(id);
+          if (d) {
+            d.daysOff = Math.max(0, (Number(d.daysOff) || 0) - 1);
+            saveData(); renderAll();
+          }
+        } else if (action === 'quick-advance-driver') {
+          openAdvanceModal('Driver', id);
+        } else if (action === 'quick-advance-labour') {
+          openAdvanceModal('Labour', id);
+        } else if (action === 'edit-labourer') {
+          openLabourerModal(id);
+        } else if (action === 'delete-labourer') {
+          state.data.labourers = state.data.labourers.filter(l => l.id !== id);
+          saveData(); renderAll(); showToast('Labourer removed', 'warn');
+        } else if (action === 'delete-labour-log') {
+          state.data.labourLogs = state.data.labourLogs.filter(l => l.id !== id);
+          saveData(); renderAll(); showToast('Work entry deleted', 'warn');
+        } else if (action === 'toggle-advance') {
+          const adv = state.data.advances.find(a => a.id === id);
+          if (adv) {
+            adv.status = adv.status === 'Open' ? 'Settled' : 'Open';
+            saveData(); renderAll();
+            showToast(adv.status === 'Settled' ? 'Advance marked as settled' : 'Advance reopened');
+          }
+        } else if (action === 'delete-advance') {
+          state.data.advances = state.data.advances.filter(a => a.id !== id);
+          saveData(); renderAll(); showToast('Advance deleted', 'warn');
+        }
+      });
+
+      // Init
+      renderAll();
+      updateSyncIndicator();
+      const savedSync = loadSavedSyncConfig();
+      if (savedSync && savedSync.workspaceId && savedSync.config) {
+        connectCloudSync(savedSync.workspaceId, savedSync.config, true);
+      }
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
