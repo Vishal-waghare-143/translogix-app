@@ -1,0 +1,17 @@
+{
+  "name": "TransLogix — Transport & Labour Manager",
+  "short_name": "TransLogix",
+  "description": "Manage freight, labour costs, driver salaries, days off, and advances across Android, Desktop, and Web.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

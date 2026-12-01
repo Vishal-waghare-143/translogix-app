@@ -1,0 +1,13 @@
+@echo off
+cd /d "%~dp0"
+echo Installing Capacitor dependencies...
+call npm install
+if not exist "android" (
+  echo Adding Android platform...
+  call npx cap add android
+)
+echo Syncing latest web app into Android project...
+call npx cap sync android
+echo Opening Android Studio (Build ^> Build APK)...
+call npx cap open android
+pause
